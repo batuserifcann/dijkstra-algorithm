@@ -1,374 +1,229 @@
-# Kod Açıklaması: route_optimization.py
+# Kod Açıklaması
 
-Bu dosya, projenin tamamını tek bir Python dosyasında barındırır. Her bölümün ne yaptığını ve neden öyle yazıldığını aşağıda adım adım açıklıyorum.
+Bu dosya, `kurye_6_ev.py` kodunu anlatırken kullanman için hazırlandı.
 
 ---
 
-## 1. Dosya Başlangıcı ve Kütüphaneler
+## 1. Projenin Mantığı
 
-```python
-"""Basit rota optimizasyonu: Dijkstra + Nearest Neighbor."""
+Program bir şehir içi kurye problemi çözer.
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from heapq import heappop, heappush
-```
+- Başlangıç noktası: `Kargo Merkezi`
+- Teslimat noktaları: 6 ev
+- Ara noktalar: kavşaklar ve ana yollar
+- Amaç: Kuryenin evleri hangi sırayla ziyaret edeceğini bulmak
 
-**Ne yapar?**
-- `matplotlib` ile grafik çizeceğiz ama programı otomatik çalıştırırken ekrana pencere açmadan dosyaya kaydetmek istiyoruz.
-- `matplotlib.use("Agg")` satırı, "sadece dosyaya kaydet, pencere açma" anlamına gelir.
-- `pyplot` kütüphanesini `plt` adıyla kullanacağız.
-- `heapq` Python’un standart kütüphanesinden gelir; Dijkstra algoritmasında en kısa mesafeyi hızlıca bulmak için öncelik kuyruğu (priority queue) olarak kullanılır.
+Programda iki ana fikir vardır:
+
+1. **Dijkstra:** İki nokta arasındaki en kısa yolu bulur.
+2. **Nearest Neighbor:** Kuryenin sıradaki en yakın teslimat evini seçmesini sağlar.
 
 ---
 
 ## 2. Sabit Veriler
 
 ```python
-START_CITY = "Okul"
-DELIVERIES = ["Kafe", "Market", "Kütüphane", "Park"]
+START_CITY = "Kargo Merkezi"
 ```
 
-**Ne yapar?**
-- `START_CITY`: Kuryenin başladığı yer. Bu sabit; değiştirmek istersen buradan değiştirebilirsin.
-- `DELIVERIES`: Kuryenin uğraması gereken noktalar. Bu da sabit bir liste.
+Kuryenin başladığı yerdir.
 
-**Neden sabit?**
-- Proje basit olsun diye kullanıcıdan input almadık. Değerleri buradan değiştirirsen program başka rotalar da hesaplayabilir.
+```python
+DELIVERIES = [
+    "Ev 1 - Atatürk Mah.",
+    "Ev 2 - Cumhuriyet Mah.",
+    "Ev 3 - Sahil Mah.",
+    "Ev 4 - Park Sokak",
+    "Ev 5 - Üniversite Cad.",
+    "Ev 6 - Yeni Mahalle",
+]
+```
+
+Kuryenin gitmesi gereken 6 evdir.
 
 ---
 
-## 3. Graf (Şehirler ve Yollar)
+## 3. EDGE_LIST Ne İşe Yarar?
 
 ```python
 EDGE_LIST = [
-    ("Okul", "Kafe", 2),
-    ("Okul", "Market", 6),
+    ("Kargo Merkezi", "Kavşak A", 1.2),
+    ("Kavşak A", "Ev 1 - Atatürk Mah.", 1.1),
     ...
 ]
 ```
 
-**Ne yapar?**
-- Her satır `(şehir1, şehir2, mesafe)` şeklinde.
-- Bu, şehirler arasındaki yolları ve mesafeleri tanımlar.
-- Örneğin `("Okul", "Kafe", 2)` demek, Okul ile Kafe arasında 2 km’lik bir yol var.
+Bu liste şehirdeki yolları gösterir.
 
-**Undirected (çift yönlü) graf:**
-- Kodda her kenar iki yöne de ekleniyor. Yani Okul’dan Kafe’ye gidilebildiği gibi, Kafe’den Okul’a da gidilebilir.
+Her satır şu anlama gelir:
+
+```text
+(başlangıç noktası, varış noktası, mesafe)
+```
+
+Örnek:
+
+```python
+("Kargo Merkezi", "Kavşak A", 1.2)
+```
+
+Bu satır, Kargo Merkezi ile Kavşak A arasında 1.2 km yol olduğunu gösterir.
 
 ---
 
-## 4. Koordinatlar (Görselleştirme için)
+## 4. POSITIONS Ne İşe Yarar?
 
 ```python
 POSITIONS = {
-    "Okul": (0, 0),
-    "Kafe": (1, 2),
+    "Kargo Merkezi": (1.0, 1.0),
+    "Kavşak A": (2.5, 2.4),
     ...
 }
 ```
 
-**Ne yapar?**
-- Matplotlib şehirleri bir düzlemde nokta olarak çizecek.
-- Her şehrin `(x, y)` koordinatı burada tanımlı.
-- Bu koordinatlar gerçek dünya konumları değil; sadece görselde güzel dursun diye seçilmiş basit sayılar.
+Bu sözlük görsel çizim için kullanılır. Her noktanın ekranda nerede çizileceğini belirtir.
+
+Bu koordinatlar gerçek harita koordinatı değildir. Sadece şehir ağı görselinin anlaşılır görünmesi için seçilmiştir.
 
 ---
 
-## 5. Grafı Oluşturan Fonksiyon
+## 5. build_graph Fonksiyonu
 
 ```python
 def build_graph(edge_list):
-    graph = {}
-    for city1, city2, distance in edge_list:
-        graph.setdefault(city1, []).append((city2, distance))
-        graph.setdefault(city2, []).append((city1, distance))
-    for city in graph:
-        graph[city].sort(key=lambda item: item[0])
-    return graph
-
-GRAPH = build_graph(EDGE_LIST)
 ```
 
-**Ne yapar?**
-- `EDGE_LIST`’i okuyarak bir sözlük (dictionary) oluşturur.
-- `graph["Okul"]` dediğinde, Okul’un komşularını ve mesafelerini liste olarak verir.
-- `setdefault` ile şehir daha önce yoksa boş liste oluşturur, varsa mevcut listeye ekler.
-- Komşuları alfabetik sıralar; bu eşitlik durumlarında tutarlı sonuç almak içindir.
+`EDGE_LIST` listesini graf yapısına çevirir.
 
-**Örnek:**
-```python
-graph["Okul"]  # [("Kafe", 2), ("Market", 6), ("Park", 9)]
-```
+Kod her yolu iki yönlü ekler. Yani A'dan B'ye gidilebiliyorsa B'den A'ya da gidilebilir.
+
+Bu yüzden graf **çift yönlü ve ağırlıklı** bir graftır.
 
 ---
 
-## 6. Dijkstra Algoritması
+## 6. dijkstra Fonksiyonu
 
 ```python
 def dijkstra(graph, start, end):
 ```
 
-**Ne yapar?**
-- Bir başlangıç şehrinden bir hedef şehire en kısa yolu bulur.
-- İki değer döndürür: `(en_kisa_mesafe, yol_listesi)`.
+Bu fonksiyon iki nokta arasındaki en kısa yolu bulur.
 
-**Adım adım çalışması:**
+Döndürdüğü değer:
 
-1. **Başlangıç kontrolü:**
-   ```python
-   if start not in graph or end not in graph:
-       return float("inf"), []
-   ```
-   - Eğer şehirler grafın içinde yoksa, `inf` (sonsuz) ve boş liste döner.
-
-2. **Mesafe tablosu hazırlığı:**
-   ```python
-   distances = {city: float("inf") for city in graph}
-   previous = {city: None for city in graph}
-   distances[start] = 0
-   ```
-   - Başlangıç şehrinin mesafesi 0, diğerlerinin mesafesi "sonsuz" olarak işaretlenir.
-   - `previous` sözlüğü, her şehrin hangi şehirden gelindiğini kaydeder; böylece yolu geriye doğru takip edebiliriz.
-
-3. **Öncelik kuyruğu (Priority Queue):**
-   ```python
-   queue = [(0, start)]
-   visited = set()
-   ```
-   - Kuyruğa `(mesafe, şehir)` çiftleri eklenir.
-   - `heappop` her zaman en küçük mesafeli şehri çıkarır.
-
-4. **Ana döngü:**
-   ```python
-   while queue:
-       current_distance, current_city = heappop(queue)
-       if current_city in visited:
-           continue
-       visited.add(current_city)
-       
-       if current_city == end:
-           break
-       
-       for neighbor, weight in graph[current_city]:
-           new_distance = current_distance + weight
-           if new_distance < distances[neighbor]:
-               distances[neighbor] = new_distance
-               previous[neighbor] = current_city
-               heappush(queue, (new_distance, neighbor))
-   ```
-   - En kısa mesafeli şehri al.
-   - Eğer daha önce ziyaret edildiyse atla.
-   - Hedefe ulaştıysan dur.
-   - Komşulara git; daha kısa bir yol bulursan mesafeyi güncelle ve kuyruğa ekle.
-
-5. **Yolu geri izleme:**
-   ```python
-   path = []
-   current = end
-   while current is not None:
-       path.append(current)
-       current = previous[current]
-   path.reverse()
-   ```
-   - Hedeften başlayarak `previous` sözlüğünü takip ederiz.
-   - Listeyi ters çevirirsek başlangıçtan hedefe doğru yolu elde ederiz.
-
-**Örnek:**
 ```python
-dijkstra(GRAPH, "Okul", "Kafe")
-# (2, ["Okul", "Kafe"])
+(mesafe, yol_listesi)
+```
+
+Örnek:
+
+```python
+(2.3, ["Kargo Merkezi", "Kavşak A", "Ev 1 - Atatürk Mah."])
+```
+
+Bu sonuç şu anlama gelir:
+
+```text
+Kargo Merkezi'nden Ev 1'e en kısa yol 2.3 km'dir.
+Bu yol Kargo Merkezi -> Kavşak A -> Ev 1 şeklindedir.
 ```
 
 ---
 
-## 7. Nearest Neighbor (En Yakın Komşu) Rota Fonksiyonu
+## 7. nearest_neighbor_route Fonksiyonu
 
 ```python
 def nearest_neighbor_route(graph, start, deliveries):
 ```
 
-**Ne yapar?**
-- Tüm teslimat noktalarını tek tek ziyaret eden bir rota oluşturur.
-- Her seferinde o an bulunduğun şehirden, henüz ziyaret edilmemiş en yakın teslimat noktasını seçer.
-- Dönüş değerleri: `(ziyaret_sirasi, toplam_mesafe, adim_detaylari)`.
+Bu fonksiyon kuryenin teslimat sırasını belirler.
 
-**Adım adım çalışması:**
+Çalışma mantığı:
 
-1. **Boş liste kontrolü:**
-   ```python
-   if not deliveries:
-       return [start], 0, []
-   ```
-   - Teslimat yoksa sadece başlangıç şehrini döndür, mesafe 0 olsun.
+1. Kurye başlangıç noktasından başlar.
+2. Henüz gidilmemiş evler arasından en yakını seçilir.
+3. En yakın evi bulmak için her aday eve Dijkstra uygulanır.
+4. Seçilen ev rotaya eklenir.
+5. Tüm evler bitene kadar devam eder.
 
-2. **Kalan teslimatları takip et:**
-   ```python
-   remaining = list(deliveries)
-   route = [start]
-   step_details = []
-   total_distance = 0
-   current_city = start
-   ```
-   - `remaining`: Henüz ziyaret edilmemiş teslimatlar.
-   - `route`: Şimdiye kadar gidilen şehirler listesi.
-   - `step_details`: Her adımda `(nereden, nereye, mesafe)` bilgisi.
-
-3. **Ana döngü:**
-   ```python
-   while remaining:
-       best_choice = None
-       
-       for candidate in sorted(remaining):
-           distance, _ = dijkstra(graph, current_city, candidate)
-           choice = (distance, candidate)
-           if best_choice is None or choice < best_choice:
-               best_choice = choice
-   ```
-   - Kalan her teslimat noktası için Dijkstra ile mesafe hesapla.
-   - En kısa mesafeli olanı `best_choice` olarak seç.
-   - Eşitlik olursa `sorted(remaining)` sayesinde alfabetik sıradaki şehir seçilir.
-
-4. **Ulaşılamayan kontrolü:**
-   ```python
-   if best_choice is None or best_choice[0] == float("inf"):
-       error = ValueError(f"Ulaşılamayan teslimat noktası var: {remaining}")
-       error.route = route
-       error.total_distance = total_distance
-       error.step_details = step_details
-       raise error
-   ```
-   - Eğer bir teslimat noktasına hiç yol yoksa hata ver.
-   - Hata mesajına kısmi rota bilgilerini de ekleyerek programın anlamlı çıktı vermesini sağla.
-
-5. **Rota güncelleme:**
-   ```python
-   best_distance, best_city = best_choice
-   step_details.append((current_city, best_city, best_distance))
-   total_distance += best_distance
-   route.append(best_city)
-   current_city = best_city
-   remaining.remove(best_city)
-   ```
-   - En yakın şehri rotaya ekle.
-   - Mesafeyi toplama ekle.
-   - Bu şehri "kalan" listeden çıkar.
-
-**Örnek:**
-```python
-nearest_neighbor_route(GRAPH, "Okul", ["Kafe", "Market", "Kütüphane", "Park"])
-# (["Okul", "Kafe", "Market", "Kütüphane", "Park"], 7, [...])
-```
+Bu yöntem en iyi rotayı her zaman garanti etmez ama basit, hızlı ve açıklaması kolaydır.
 
 ---
 
-## 8. Grafik Çizim Fonksiyonu
+## 8. draw_graph Fonksiyonu
 
 ```python
-def draw_graph(graph, positions, final_route, output_file="rota_gorsel.png"):
+def draw_graph(graph, positions, route, step_details, output_file="kurye_gorsel.png"):
 ```
 
-**Ne yapar?**
-- Matplotlib kullanarak şehirleri nokta olarak, yolları çizgi olarak çizer.
-- Seçilen rota kırmızı kalın çizgiyle, diğer yollar gri ince çizgiyle gösterilir.
+Bu fonksiyon şehir ağı görselini çizer.
 
-**Adım adım çalışması:**
+Görselde:
 
-1. **Figür oluşturma:**
-   ```python
-   plt.figure(figsize=(6, 4))
-   ```
-   - 6x4 inç boyutunda bir görsel alanı açar.
+- Yeşil kare: Kargo merkezi
+- Turuncu daire: Teslimat evi
+- Gri elmas: Kavşak veya yol noktası
+- Gri çizgiler: Tüm şehir yolları
+- Kırmızı oklar: Kuryenin izlediği rota
+- Yol üstündeki yazılar: Mesafeler
 
-2. **Tüm kenarları çizme:**
-   ```python
-   drawn_edges = set()
-   for city, neighbors in graph.items():
-       ...
-       plt.plot([x1, x2], [y1, y2], color="gray", linewidth=0.8, zorder=1)
-   ```
-   - Her şehir çifti arasındaki yolu gri ince çizgiyle çizer.
-   - `drawn_edges` set’i sayesinde aynı kenarı iki kez çizmeyiz.
-
-3. **Seçilen rotayı çizme:**
-   ```python
-   for from_city, to_city in zip(final_route, final_route[1:]):
-       plt.plot([x1, x2], [y1, y2], color="red", linewidth=2.5, zorder=2)
-   ```
-   - `zip(final_route, final_route[1:])` komşu şehir çiftlerini verir.
-   - Örneğin `["Okul", "Kafe", "Market"]` → `("Okul", "Kafe")`, `("Kafe", "Market")`.
-   - Bu çizgiler kırmızı ve kalındır (`zorder=2` sayesinde gri çizgilerin üstünde kalır).
-
-4. **Şehirleri nokta ve etiket olarak çizme:**
-   ```python
-   plt.scatter(x, y, color="black", s=35, zorder=3)
-   plt.text(x + 0.08, y + 0.08, city, fontsize=9)
-   ```
-   - Her şehir siyah bir noktadır.
-   - Noktanın yanında şehir adı yazar.
-
-5. **Kaydetme ve kapatma:**
-   ```python
-   plt.axis("off")
-   plt.savefig(output_file, dpi=150, bbox_inches="tight")
-   plt.close()
-   ```
-   - Eksenleri gizle (daha temiz görünüm).
-   - 150 DPI çözünürlükle PNG olarak kaydet.
-   - Figürü kapat (bellek temizliği).
+Görsel `kurye_gorsel.png` olarak kaydedilir.
 
 ---
 
-## 9. Ana Program (main)
+## 9. main Fonksiyonu
 
 ```python
 def main():
-    try:
-        route, total_distance, step_details = nearest_neighbor_route(GRAPH, START_CITY, DELIVERIES)
-    except ValueError as e:
-        print(e)
-        route = getattr(e, "route", [START_CITY])
-        total_distance = getattr(e, "total_distance", 0)
-        step_details = getattr(e, "step_details", [])
-
-    print(f"Başlangıç: {START_CITY}")
-    for from_city, to_city, distance in step_details:
-        print(f"{from_city} -> {to_city}: {distance} km")
-    print(f"Teslimat sırası: {route}")
-    print(f"Toplam mesafe: {total_distance} km")
-    draw_graph(GRAPH, POSITIONS, route)
 ```
 
-**Ne yapar?**
-1. `nearest_neighbor_route` fonksiyonunu çağırarak rotayı hesaplar.
-2. Eğer ulaşılamayan bir nokta varsa `ValueError` yakalar; hata mesajını ve kısmi rotayı yazdırır.
-3. Terminal çıktısını basar: başlangıç, adımlar, teslimat sırası, toplam mesafe.
-4. `draw_graph` ile görseli `rota_gorsel.png` olarak kaydeder.
+Programın ana akışıdır.
+
+Şunları yapar:
+
+1. Rota hesaplanır.
+2. Adım adım gidilen yollar terminale yazdırılır.
+3. Toplam mesafe yazdırılır.
+4. Görsel dosyası oluşturulur.
 
 ---
 
-## 10. Programı Çalıştırma
+## 10. Animasyon Dosyası
 
-```python
-if __name__ == "__main__":
-    main()
+`kurye_animasyon.py`, ana kodda hesaplanan rotayı kullanır ve adım adım animasyon üretir.
+
+Çalıştırma:
+
+```bash
+.venv/bin/python kurye_animasyon.py
 ```
 
-**Ne yapar?**
-- Dosya doğrudan çalıştırıldığında (`python route_optimization.py`) `main()` fonksiyonu çalışır.
-- Eğer bu dosya başka bir dosyadan `import` edilirse `main()` otomatik çalışmaz.
-- Bu, Python’un standart bir kalıbıdır.
+Çıktı dosyası:
+
+```text
+kurye_animasyon.gif
+```
 
 ---
 
-## Hoca Size Ne Sorabilir?
+## Hocaya Kısa Anlatım
 
-**Soru:** Dijkstra ile Nearest Neighbor’ın farkı nedir?  
-**Cevap:** Dijkstra iki nokta arasındaki en kısa yolu bulur. Nearest Neighbor ise birden fazla noktayı gezmek için “o an en yakın olanı seç” mantığıyla çalışan basit bir sezgisel yöntemdir. En iyi turu garanti etmez ama hızlıdır.
+Şöyle anlatabilirsin:
 
-**Soru:** Neden `heapq` kullandınız?  
-**Cevap:** Dijkstra’da her seferinde en kısa mesafeli şehri seçmemiz gerekir. `heapq` bu seçimi verimli şekilde yapar; her seferinde tüm listeyi dolaşmamıza gerek kalmaz.
+> Bu projede şehir içi kurye teslimatını graf yapısı ile modelledim. Noktalar evler, kavşaklar ve kargo merkezi; kenarlar ise yolları temsil ediyor. Dijkstra algoritması iki nokta arasındaki en kısa yolu buluyor. Nearest Neighbor yöntemi ise kuryenin sıradaki en yakın teslimat evini seçmesini sağlıyor. Sonuçta kurye 6 evin tamamına gidiyor ve rota görsel olarak çiziliyor.
 
-**Soru:** `matplotlib.use("Agg")` ne işe yarıyor?  
-**Cevap:** Programı otomatik çalıştırırken veya sunucuda çalıştırırken ekrana pencere açmadan doğrudan dosyaya kaydetmemizi sağlar.
+---
+
+## Sorulabilecek Sorular
+
+**Dijkstra ne yapıyor?**  
+İki nokta arasındaki en kısa yolu buluyor.
+
+**Nearest Neighbor ne yapıyor?**  
+Kuryenin bulunduğu noktadan en yakın teslimat evini seçiyor.
+
+**Bu yöntem kesin en iyi rota mı?**  
+Hayır. Bu basit bir sezgisel yöntemdir. Her zaman en iyi sonucu garanti etmez ama hızlı ve anlaşılırdır.
+
+**Neden kavşaklar var?**  
+Şehir içi yol ağını daha gerçekçi göstermek için. Kurye bazı evlere doğrudan değil, kavşaklardan geçerek gidiyor.

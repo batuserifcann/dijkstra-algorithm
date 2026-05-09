@@ -1,98 +1,113 @@
-# Rota Optimizasyonu
+# Şehir İçi Kurye Rota Optimizasyonu
 
-Bu proje, bir kuryenin birden fazla şehri en kısa yoldan dolaşmasını sağlayan bir rota optimizasyon uygulamasıdır.
+Bu proje, bir kuryenin şehir içindeki 6 farklı eve hangi sırayla giderse daha kısa yol kullanacağını hesaplar.
 
-**Not:** Bu proje gerçek harita kullanmaz; küçük örnek şehir grafı üzerinde çalışır.
+Projede iki temel algoritma fikri vardır:
 
----
+- **Dijkstra algoritması:** İki nokta arasındaki en kısa yolu bulur.
+- **Nearest Neighbor:** Kurye için sıradaki en yakın teslimat evini seçer.
 
-## 1. Projenin Amacı
-
-Bir kuryenin belirli şehirleri ziyaret edip başlangıç noktasına geri dönmesi gerektiğinde, toplam mesafeyi en aza indiren rotayı bulmak. Bu tür problemler günlük hayatta kargo dağıtımı, servis planlaması ve turistik gezilerde sıkça karşımıza çıkar.
-
----
-
-## 2. Problem Tanımı
-
-Elimizde birkaç şehir var ve bu şehirler arasındaki mesafeler biliniyor. Kurye her şehre bir kez uğramalı ve sonunda başladığı yere dönmeli. Amaç, bu turun toplam uzunluğunu mümkün olduğunca kısaltmaktır.
+Bu proje gerçek harita API'si kullanmaz. Şehir, örnek bir graf yapısı ile modellenmiştir.
 
 ---
 
-## 3. Kullanılan Algoritmalar
+## Dosyalar
 
-Bu projede iki temel algoritma kullanılmıştır:
-
-- **Dijkstra Algoritması:** İki şehir arasındaki en kısa yolu bulur.
-- **Nearest Neighbor (En Yakın Komşu):** Tüm şehirleri dolaşan bir tur oluşturmak için kullanılan basit bir sezgisel yöntemdir.
-
----
-
-## 4. Dijkstra Nasıl Çalışır?
-
-Dijkstra algoritması, bir başlangıç noktasından graf üzerindeki diğer tüm noktalara olan en kısa mesafeyi bulur. Adım adım şöyle çalışır:
-
-1. Başlangıç şehrinin mesafesini 0, diğerlerini sonsuz olarak işaretle.
-2. Henüz ziyaret edilmemiş en yakın şehri seç.
-3. Bu şehrin komşularına gitmek için daha kısa bir yol varsa mesafeleri güncelle.
-4. Tüm şehirler ziyaret edilene kadar 2. ve 3. adımları tekrarla.
+| Dosya | Açıklama |
+|---|---|
+| `kurye_6_ev.py` | Ana proje kodu |
+| `kurye_animasyon.py` | Rota animasyonu üretir |
+| `requirements.txt` | Gerekli Python paketi |
+| `kurye_gorsel.png` | Üretilen rota görseli |
+| `kurye_animasyon.gif` | Üretilen rota animasyonu |
+| `KOD_ACIKLAMASI.md` | Kodu anlatmak için rehber |
+| `SUNUM_REHBERI.md` | Sunum hazırlama rehberi |
 
 ---
 
-## 5. TSP ve Nearest Neighbor Yaklaşımı
+## Senaryo
 
-**TSP (Traveling Salesman Problem - Gezgin Satıcı Problemi),** bir satıcının tüm şehirleri en kısa yoldan dolaşıp başlangıç noktasına dönmesi problemidir. En iyi çözümü bulmak çok zaman alabileceği için pratikte sezgisel yöntemler kullanılır.
+Kurye **Kargo Merkezi**nden çıkar ve şu 6 eve teslimat yapar:
 
-**Nearest Neighbor** yöntemi şu şekilde çalışır:
+1. Ev 1 - Atatürk Mah.
+2. Ev 2 - Cumhuriyet Mah.
+3. Ev 3 - Sahil Mah.
+4. Ev 4 - Park Sokak
+5. Ev 5 - Üniversite Cad.
+6. Ev 6 - Yeni Mahalle
 
-1. Herhangi bir şehirden başla.
-2. Henüz ziyaret edilmemiş en yakın şehre git.
-3. Tüm şehirler bitene kadar 2. adımı tekrarla.
-4. Son şehirden başlangıç şehrine dön.
+Graf içinde sadece evler yoktur. Daha gerçekçi görünmesi için ara yol noktaları da eklenmiştir:
 
-Bu yöntem her zaman en kısa turu bulamaz ama hızlı ve anlaşılırdır.
+- Kavşak A
+- Kavşak B
+- Meydan
+- Kavşak C
+- Park Yolu
+- Sahil Yolu
+
+Bu ara noktalar teslimat noktası değildir. Kurye bazı evlere giderken bu kavşaklardan geçebilir.
 
 ---
 
-## 6. Program Nasıl Çalıştırılır?
-
-Öncelikle sanal ortam oluştur:
+## Kurulum
 
 ```bash
 python3 -m venv .venv
-```
-
-Gerekli paketi kur:
-
-```bash
 .venv/bin/pip install -r requirements.txt
 ```
 
-Sonra programı çalıştır:
+---
+
+## Programı Çalıştırma
 
 ```bash
-.venv/bin/python route_optimization.py
+.venv/bin/python kurye_6_ev.py
 ```
 
-**Not:** Eğer sisteminiz `pip install` komutunu engelliyorsa yukarıdaki sanal ortam adımlarını kullanabilirsiniz.
+Görseli açmak için:
 
----
-
-## 7. Örnek Çıktı
-
+```bash
+open kurye_gorsel.png
 ```
-Başlangıç: Okul
-Okul -> Kafe: 2 km
-Kafe -> Market: 2 km
-Market -> Kütüphane: 1 km
-Kütüphane -> Park: 2 km
-Teslimat sırası: ['Okul', 'Kafe', 'Market', 'Kütüphane', 'Park']
-Toplam mesafe: 7 km
+
+Animasyonu üretmek ve açmak için:
+
+```bash
+.venv/bin/python kurye_animasyon.py
+open kurye_animasyon.gif
 ```
 
 ---
 
-## 8. Sonuç
+## Örnek Çıktı
 
-Bu projede Dijkstra algoritması ile iki şehir arasındaki en kısa yol bulunmuş, ardından Nearest Neighbor yöntemiyle tüm şehirleri kapsayan bir tur planlanmıştır. Proje, algoritma mantığını somut bir örnekle anlamaya yardımcı olur.
+```text
+Başlangıç: Kargo Merkezi
+Teslimat sayısı: 6
+Kargo Merkezi -> Ev 1 - Atatürk Mah.: 2.3 km | Yol: Kargo Merkezi -> Kavşak A -> Ev 1 - Atatürk Mah.
+Ev 1 - Atatürk Mah. -> Ev 4 - Park Sokak: 2.6 km | Yol: Ev 1 - Atatürk Mah. -> Ev 4 - Park Sokak
+Ev 4 - Park Sokak -> Ev 5 - Üniversite Cad.: 2 km | Yol: Ev 4 - Park Sokak -> Ev 5 - Üniversite Cad.
+Ev 5 - Üniversite Cad. -> Ev 6 - Yeni Mahalle: 2.2 km | Yol: Ev 5 - Üniversite Cad. -> Ev 6 - Yeni Mahalle
+Ev 6 - Yeni Mahalle -> Ev 3 - Sahil Mah.: 3.4 km | Yol: Ev 6 - Yeni Mahalle -> Sahil Yolu -> Kavşak C -> Ev 3 - Sahil Mah.
+Ev 3 - Sahil Mah. -> Ev 2 - Cumhuriyet Mah.: 2.4 km | Yol: Ev 3 - Sahil Mah. -> Ev 2 - Cumhuriyet Mah.
+Ziyaret sırası: ['Kargo Merkezi', 'Ev 1 - Atatürk Mah.', 'Ev 4 - Park Sokak', 'Ev 5 - Üniversite Cad.', 'Ev 6 - Yeni Mahalle', 'Ev 3 - Sahil Mah.', 'Ev 2 - Cumhuriyet Mah.']
+Toplam mesafe: 14.9 km
+Görsel kaydedildi: kurye_gorsel.png
+```
 
 ---
+
+## Görseldeki Anlamlar
+
+- Yeşil kare: Kargo merkezi
+- Turuncu daireler: Teslimat evleri
+- Gri elmaslar: Kavşak veya ana yol noktaları
+- Gri yollar: Şehir içi yollar
+- Yol üstündeki etiketler: Mesafeler
+- Kırmızı oklar: Kuryenin izlediği rota
+
+---
+
+## Sonuç
+
+Program, kurye için 6 teslimat evinin hepsini ziyaret eden bir rota oluşturur. Dijkstra ile iki nokta arasındaki en kısa yollar bulunur, Nearest Neighbor ile sıradaki en yakın teslimat noktası seçilir. Sonuç hem terminalde yazdırılır hem de görsel olarak kaydedilir.
