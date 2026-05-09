@@ -1,0 +1,3 @@
+- `lsp_diagnostics` could not run because `basedpyright-langserver` is not installed in this environment.
+- Verified the file with `python3 -m py_compile` and runtime execution instead of LSP because the language server is unavailable here.
+- LSP diagnostics were unavailable because `basedpyright-langserver` is not installed in this environment.

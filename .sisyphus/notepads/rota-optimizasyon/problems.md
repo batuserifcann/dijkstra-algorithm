@@ -1,0 +1,1 @@
+- Plan file edits were required to align Task 4 acceptance criteria with the README venv commands.

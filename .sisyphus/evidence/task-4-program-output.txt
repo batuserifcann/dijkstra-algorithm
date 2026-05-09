@@ -1,0 +1,7 @@
+Başlangıç: Okul
+Okul -> Kafe: 2 km
+Kafe -> Market: 2 km
+Market -> Kütüphane: 1 km
+Kütüphane -> Park: 2 km
+Teslimat sırası: ['Okul', 'Kafe', 'Market', 'Kütüphane', 'Park']
+Toplam mesafe: 7 km

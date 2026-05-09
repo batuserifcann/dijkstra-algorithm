@@ -1,0 +1,3 @@
+- Task 1: Keep the project skeleton minimal; `route_optimization.py` is only a valid placeholder with `main()` and no logic yet.
+- Task 2: Use a fixed undirected adjacency list with manual Dijkstra and a greedy nearest-neighbor route in the same file to keep the exercise self-contained.
+- Preserved the existing graph/model and attached partial-route state to the raised `ValueError` so the CLI can continue printing useful output.
